@@ -206,9 +206,11 @@ Free community service. Donations help cover API and infrastructure costs.
 
 A third of queries go to Firecrawl first and the rest to Brave (`FIRECRAWL_SHARE`), so both run out at about the same time.
 
-### 3. Openverse API Credentials (Optional)
+### 3. Openverse Proxy (Optional)
 
-Free images work without credentials, but anonymous Openverse requests are limited to 200/day. Register once to get higher limits:
+Every Cloudflare Worker reaches `api.openverse.org` from the same IP (`2a06:98c0:3600::103`), and Openverse limits requests by IP, so from the worker its searches and token sign-ins keep getting HTTP 429. So free images are searched through [ovp.direct-img.link](https://github.com/direct-img/ovp.direct-img.link), a small Bun proxy on a server, which sends them from its own IP with the Openverse app's token (10,000 a day for a verified app). Set its URL as `OVP_URL` in `wrangler.jsonc` and its key as the `OVP_KEY` secret below. Without `OVP_URL`, the worker searches Openverse directly and anonymously.
+
+To get an Openverse app for the proxy:
 
 ```bash
 curl -X POST -H "Content-Type: application/json" -d '{"name":"<unique app name>","description":"<what you use it for>","email":"<your email>"}' https://api.openverse.org/v1/auth_tokens/register/
@@ -216,9 +218,9 @@ curl -X POST -H "Content-Type: application/json" -d '{"name":"<unique app name>"
 
 1. Save the returned `client_id` and `client_secret` — they can't be retrieved later
 2. Click the verification link Openverse emails you (until then, anonymous limits apply)
-3. Add them as the `OPENVERSE_CLIENT_ID` and `OPENVERSE_CLIENT_SECRET` secrets below
+3. Give them to the proxy as `OPENVERSE_CLIENT_ID` and `OPENVERSE_CLIENT_SECRET`. It gets a token (valid 12h) and renews it on its own
 
-The worker exchanges them for an access token (valid ~12h) and caches it in KV, fetching a new one automatically when it expires.
+Openverse's CDN caches `/v1/rate_limit/` for days regardless of the token, so check an app there with a cache-busting parameter (e.g. `?_=1`), or it may show another app's `"verified": false`. The proxy adds one.
 
 ### 4. Cloudflare Resources
 
@@ -227,7 +229,7 @@ Create in your Cloudflare dashboard:
 | Resource | Name | Purpose |
 |---|---|---|
 | R2 Bucket | `direct-img-store` | Stores cached images |
-| KV Namespace | `DIRECT_IMG_CACHE` | Openverse and SurrealDB access tokens |
+| KV Namespace | `DIRECT_IMG_CACHE` | SurrealDB access token |
 
 ### 5. Worker Bindings
 
@@ -240,14 +242,13 @@ Set in `wrangler.jsonc` (put your KV namespace's ID there):
 
 ### 6. Secrets
 
-**Worker secrets** (`npx wrangler secret put <NAME>`; `GOATCOUNTER_URL` is a plain var in `wrangler.jsonc`):
+**Worker secrets** (`npx wrangler secret put <NAME>`; `GOATCOUNTER_URL` and `OVP_URL` are plain vars in `wrangler.jsonc`):
 
 | Variable | Description | Required |
 |---|---|---|
 | `BRAVE_API_KEY` | Brave Search API key | Yes |
 | `FIRECRAWL_API_KEY` | Firecrawl API key | Yes |
-| `OPENVERSE_CLIENT_ID` | Openverse app client ID (free images) | Optional |
-| `OPENVERSE_CLIENT_SECRET` | Openverse app client secret (free images) | Optional |
+| `OVP_KEY` | Key for the [Openverse proxy](https://github.com/direct-img/ovp.direct-img.link) at `OVP_URL` (free images) | With `OVP_URL` |
 | `SURREAL_URL` | SurrealDB URL (e.g. `https://db.site.com`) | Yes |
 | `SURREAL_USER` | SurrealDB username | Yes |
 | `SURREAL_PASS` | SurrealDB password | Yes |
@@ -330,11 +331,10 @@ The static file server redirects a name with `+`, `=` or `&` to its encoded form
 
 ### KV: `DIRECT_IMG_CACHE`
 
-Only holds access tokens:
+Only holds an access token (the Openverse proxy keeps its own token in memory):
 
 | Key | Value | TTL |
 |---|---|---|
-| `OPENVERSE_TOKEN` | Openverse access token | Token lifetime minus 10 min |
 | `SURREAL_TOKEN` | SurrealDB access token, sent instead of the password, which SurrealDB takes ~50ms to check on every request | Token lifetime minus 10 min |
 
 ### Database: `SurrealDB` (Rate Limiting, Search Locks + Result Lists)
@@ -355,11 +355,11 @@ After deploying, visit `https://<your-domain>/_setup` once. It creates the `dire
 
 - **Cloudflare Workers** — hosting, with popular images as static assets
 - **Cloudflare R2** — image storage
-- **Cloudflare KV** — API access tokens
+- **Cloudflare KV** — SurrealDB access token
 - **SurrealDB (v2.6.5 – v4.0.1)** — atomic rate limiting, search locks + cached result lists
 - **Cloudflare WAF** — layer 7 mitigation
 - **Brave Image Search API + Firecrawl Search API** — image sourcing, each the other's fallback
-- **Openverse API + Wikimedia Commons API** — free image sourcing
+- **Openverse API + Wikimedia Commons API** — free image sourcing, Openverse through [ovp.direct-img.link](https://github.com/direct-img/ovp.direct-img.link) on Dokploy
 - **[AuroraIMG2-50M](https://github.com/direct-img/AuroraIMG2-50M) on Dokploy** — AI images and the fallback for an `?i=` past a search's working images
 
 ---

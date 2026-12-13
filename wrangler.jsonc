@@ -8,7 +8,8 @@
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/robots.txt"] },
   "r2_buckets": [{ "binding": "R2_IMAGES", "bucket_name": "direct-img-store" }],
   "kv_namespaces": [{ "binding": "DIRECT_IMG_CACHE", "id": "3d7301ab34db464cb568f31cbea7ce8c" }],
-  "vars": { "GOATCOUNTER_URL": "https://direct-img.goatcounter.com" },
+  // OVP_URL is the OpenVerse Proxy (github.com/direct-img/ovp.direct-img.link) that free.* searches Openverse through
+  "vars": { "GOATCOUNTER_URL": "https://direct-img.goatcounter.com", "OVP_URL": "https://ovp.direct-img.link" },
   // Each hostname has a proxied placeholder DNS record (AAAA 100::), since the worker answers everything itself
   "routes": [
     { "pattern": "direct-img.link/*", "zone_name": "direct-img.link" },
