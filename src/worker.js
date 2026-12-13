@@ -43,7 +43,6 @@ async function handle(request, env, context) {
   if (path === "favicon.ico") return asset("favicon.ico");
 
   if (path === "_setup") return setupSurreal(env);
-  if (path === "_ovcheck-152f3254675ae6bf") return ovCheck(env);
 
   const rawQueryPart = url.pathname.slice(1).replace(/\/+$/, "");
   if (rawQueryPart.includes(".") || rawQueryPart.includes("/")) return asset("bad.webp");
@@ -344,34 +343,6 @@ DEFINE TABLE IF NOT EXISTS results SCHEMALESS;`;
   } catch (err) {
     return jsonResponse(502, { ok: false, error: err.message });
   }
-}
-
-// TEMPORARY: shows which Openverse app the worker uses (ID prefix only), whether it can get a token from here, and
-// what Openverse reports for it. Reverted right after the check.
-async function ovCheck(env) {
-  const OV = "https://api.openverse.org/v1", id = env.OPENVERSE_CLIENT_ID || "", sec = env.OPENVERSE_CLIENT_SECRET || "";
-  const rl = h => Object.fromEntries([...h].filter(([k]) => /ratelimit|retry-after|cf-cache|cf-mitigated/.test(k)));
-  const call = async (u, o = {}) => {
-    try {
-      const r = await fetch(u, { ...o, headers: { "User-Agent": FREE_UA, ...o.headers }, signal: AbortSignal.timeout(15000) });
-      return { status: r.status, headers: rl(r.headers), text: await r.text() };
-    } catch (e) { return { error: e.message }; }
-  };
-  const out = { idPrefix: id.slice(0, 8), idLen: id.length, secretLen: sec.length, kvToken: !!(await env.DIRECT_IMG_CACHE.get("OPENVERSE_TOKEN")) };
-  out.trace = (await call("https://www.cloudflare.com/cdn-cgi/trace")).text?.match(/^(ip|colo)=.*$/gm);
-  const t = await call(`${OV}/auth_tokens/token/`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "client_credentials", client_id: id, client_secret: sec }) });
-  let tok; try { tok = JSON.parse(t.text).access_token; } catch {}
-  out.token = { status: t.status, headers: t.headers, error: t.error, body: tok ? `token (${tok.length} chars)` : t.text?.slice(0, 300) };
-  const q = `${OV}/images/?${new URLSearchParams({ q: `steam engine ${Date.now()}`, license: "cc0,pdm", page_size: 1 })}`;
-  if (tok) {
-    const k = await call(`${OV}/rate_limit/`, { headers: { Authorization: `Bearer ${tok}` } });
-    out.keyInfo = { status: k.status, body: k.text?.slice(0, 300) };
-    const s = await call(q, { headers: { Authorization: `Bearer ${tok}` } });
-    out.authSearch = { status: s.status, headers: s.headers, error: s.error, body: s.text?.slice(0, 200) };
-  }
-  const a = await call(q);
-  out.anonSearch = { status: a.status, headers: a.headers, error: a.error, body: a.text?.slice(0, 200) };
-  return Response.json(out, { headers: { "Cache-Control": "no-store" } });
 }
 
 async function notify(env,{ title, message, tags, priority }) {
