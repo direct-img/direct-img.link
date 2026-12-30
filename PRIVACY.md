@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: November 30, 2026_
+_Last updated: December 30, 2026_
 
 direct-img.link has no accounts, sets no cookies and sells no data. Here is what is collected when you use it.
 
@@ -21,9 +21,10 @@ Queries and IP addresses can appear in push notifications (ntfy) sent to the mai
 
 ## Analytics
 
-Visits are counted by [GoatCounter](https://www.goatcounter.com), which uses no cookies.
+Visits are counted by [GoatCounter](https://www.goatcounter.com) and, on the homepage, by c, a self-hosted counter at c.direct-img.link. Neither uses cookies.
 
 - The homepage loads GoatCounter's script, which records the visit, the referring page and your screen width.
+- The homepage also loads c's script. c keeps a log for 90 days of the page and its query string, the referring page, your browser, language, time zone and screen, but not your IP address. If your browser blocks GoatCounter, c passes the visit on to it, IP address included.
 - Every image request is reported to GoatCounter from the server, with the query, any `?i=` or `?src=`, the referring page (such as the site embedding the image), your user agent and your IP address.
 - GoatCounter uses the IP address and user agent to work out your country, browser and system and to count unique visitors, and [doesn't store either](https://www.goatcounter.com/help/sessions).
 
